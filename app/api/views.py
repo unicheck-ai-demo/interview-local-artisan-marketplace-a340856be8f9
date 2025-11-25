@@ -1,5 +1,8 @@
+from django.contrib.gis.geos import Point
+from django.contrib.gis.measure import D
 from django.db import DatabaseError, connection
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
@@ -48,6 +51,25 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Product.objects.select_related('seller').all().order_by('id')
+
+    @action(detail=False, methods=['get'], url_path='near')
+    def near(self, request):
+        lat = request.query_params.get('lat')
+        lng = request.query_params.get('lng')
+        radius = request.query_params.get('radius', 5)  # default 5 km
+        if lat is None or lng is None:
+            return Response({'detail': 'lat and lng required'}, status=400)
+        try:
+            point = Point(float(lng), float(lat))
+        except ValueError:
+            return Response({'detail': 'Invalid coordinates'}, status=400)
+        qs = Product.objects.filter(location__distance_lte=(point, D(km=float(radius)))).order_by('id')
+        page = self.paginate_queryset(qs)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+        serializer = self.get_serializer(qs, many=True)
+        return Response(serializer.data)
 
 
 class CustomerViewSet(viewsets.ModelViewSet):
