@@ -42,16 +42,71 @@ Good luck and enjoy!
 
 ## About Project
 
+A Django-based e-commerce platform for connecting local artisans with customers, featuring geo-aware product search, dynamic inventory management, and personalized recommendations. The system is designed for a city-scale artisan community, allowing sellers to list handcrafted goods, manage orders, and promote products, while buyers can discover nearby artisans and securely place orders. This simulates a realistic, production-grade e-commerce backend with location services and transactional integrity.
+
+[see more details](docs/)
+
 ### Tech Stack
 
 - Python: 3.11
 - Django: 4
-- Celery: 5
 - API: Django REST Framework
 - Database: PostgreSQL 15
 - Caching: Redis 7
 - Testing: Pytest, Pytest-Django
 - Dependency Management: `requirements.txt`
+
+
+### Project Structure Overview
+```bash
+> tree -a --gitignore /app 
+.
+├── .env.example
+├── Dockerfile
+├── Makefile
+├── README.md
+├── app
+│   ├── api
+│   │   ├── exceptions.py
+│   │   ├── pagination.py
+│   │   ├── permissions.py
+│   │   ├── serializers.py
+│   │   ├── urls.py
+│   │   └── views.py
+│   ├── apps.py
+│   ├── migrations
+│   │   └── 0001_initial.py
+│   ├── models.py
+│   ├── services.py
+│   └── tasks.py
+├── config
+│   ├── asgi.py
+│   ├── celery.py
+│   ├── settings.py
+│   ├── urls.py
+│   └── wsgi.py
+├── docker-compose.yml
+├── docs
+│   └── README.md
+├── manage.py
+├── pyproject.toml
+├── requirements.txt
+└── tests
+    ├── api
+    │   ├── test_api_basic.py
+    │   ├── test_api_geo.py
+    │   ├── test_api_popular.py
+    │   ├── test_auth.py
+    │   └── test_heapth.py
+    ├── conftest.py
+    ├── models
+    │   └── test_models.py
+    ├── services_concurrency_test.py
+    └── services_test.py
+
+9 directories, 34 files
+
+```
 
 ---
 Contact: [info@unicheck.ai](mailto:info@unicheck.ai)
