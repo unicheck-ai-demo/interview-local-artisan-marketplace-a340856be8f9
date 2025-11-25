@@ -93,7 +93,7 @@ class OrderService:
             for item in items:
                 product = locked_map[item['product'].id]
                 quantity = item['quantity']
-                if product.quantity < quantity:
+                if product.quantity <= quantity:
                     raise ValueError(f'Not enough inventory for product {product.name}')
                 product.quantity -= quantity
                 product.save()
