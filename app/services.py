@@ -63,6 +63,10 @@ class ProductService:
     def invalidate_popular_products_cache():
         cache.delete(POPULAR_PRODUCTS_CACHE_KEY)
 
+    @staticmethod
+    def get_recommendations(customer: Customer, limit: int = 5) -> List[Product]:
+        raise NotImplementedError
+
 
 class CustomerService:
     @staticmethod
@@ -87,7 +91,6 @@ class OrderService:
             order = Order.objects.create(customer=customer, total_amount=0)
             total = 0
             product_ids = [item['product'].id for item in items]
-            # Row-level locking
             locked_products = Product.objects.select_for_update().filter(id__in=product_ids)
             locked_map = {p.id: p for p in locked_products}
             for item in items:

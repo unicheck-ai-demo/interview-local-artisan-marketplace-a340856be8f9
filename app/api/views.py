@@ -4,7 +4,7 @@ from django.db import DatabaseError, connection
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import IsAuthenticatedOrReadOnly
+from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -93,6 +93,21 @@ class CustomerViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return Customer.objects.select_related('user').all().order_by('id')
 
+    @action(detail=False, methods=['get'], url_path='recommendations', permission_classes=[IsAuthenticated])
+    def recommendations(self, request):
+        try:
+            customer = Customer.objects.get(user=request.user)
+        except Customer.DoesNotExist:
+            raise PermissionDenied('You must be a customer to get recommendations')
+        limit_param = request.query_params.get('limit', 5)
+        try:
+            limit = int(limit_param)
+        except ValueError:
+            return Response({'detail': 'Invalid limit parameter'}, status=status.HTTP_400_BAD_REQUEST)
+        recommendations = ProductService.get_recommendations(customer, limit=limit)
+        serializer = ProductSerializer(recommendations, many=True)
+        return Response(serializer.data)
+
 
 class OrderViewSet(viewsets.ModelViewSet):
     queryset = Order.objects.select_related('customer').prefetch_related('items').all().order_by('id')
@@ -105,7 +120,6 @@ class OrderViewSet(viewsets.ModelViewSet):
         except Customer.DoesNotExist:
             raise PermissionDenied('You must be a customer to place orders')
         items = self.request.data.get('items', [])
-        # Uses order service for order plus items creation
         order = OrderService.create_order(
             customer,
             items=[
