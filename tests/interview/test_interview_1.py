@@ -4,11 +4,10 @@ from django.contrib.gis.geos import Point
 
 from app.services import CustomerService, OrderService, ProductService, SellerService
 
-pytestmark = pytest.mark.django_db
 
-
-@pytest.mark.xfail(strict=True)
-def test_order_full_quantity():
+@pytest.mark.django_db
+@pytest.mark.xfail(reason='Full stock orders are incorrectly rejected', strict=True)
+def test_order_full_stock():
     User = get_user_model()
     user = User.objects.create_user(username='cust_full', password='PwdFull1!')
     customer = CustomerService.create_customer(user, Point(1, 1))
