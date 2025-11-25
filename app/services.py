@@ -1,12 +1,18 @@
+import json
 from typing import List, Optional
 
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
+from django.core.cache import cache
 from django.db import transaction
+from django.db.models import Sum
 
 from .models import Customer, Order, OrderItem, Product, Seller
 
 User = get_user_model()
+
+POPULAR_PRODUCTS_CACHE_KEY = 'popular_products'
+POPULAR_PRODUCTS_CACHE_TIMEOUT = 3600  # 1 hour
 
 
 class SellerService:
@@ -40,6 +46,26 @@ class ProductService:
     def get_product(pk: int) -> Optional[Product]:
         return Product.objects.filter(pk=pk).first()
 
+    @staticmethod
+    def get_popular_products(limit: int = 10) -> List[Product]:
+        # Try cache first
+        cached = cache.get(POPULAR_PRODUCTS_CACHE_KEY)
+        if cached is not None:
+            ids = json.loads(cached)
+            products = Product.objects.filter(id__in=ids)
+            # Sorting in cache order
+            id_to_product = {p.id: p for p in products}
+            return [id_to_product[i] for i in ids if i in id_to_product]
+        # DB query for top by total ordered
+        qs = Product.objects.annotate(total_ordered=Sum('orderitem__quantity')).order_by('-total_ordered')[:limit]
+        ids = [p.id for p in qs]
+        cache.set(POPULAR_PRODUCTS_CACHE_KEY, json.dumps(ids), timeout=POPULAR_PRODUCTS_CACHE_TIMEOUT)
+        return list(qs)
+
+    @staticmethod
+    def invalidate_popular_products_cache():
+        cache.delete(POPULAR_PRODUCTS_CACHE_KEY)
+
 
 class CustomerService:
     @staticmethod
@@ -69,6 +95,7 @@ class OrderService:
             total += price * quantity
         order.total_amount = total
         order.save()
+        ProductService.invalidate_popular_products_cache()  # Update cache after order
         return order
 
     @staticmethod

@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from app.models import Customer, Order, Product, Seller
-from app.services import OrderService
+from app.services import OrderService, ProductService
 
 from .serializers import CustomerSerializer, OrderSerializer, ProductSerializer, SellerSerializer
 
@@ -69,6 +69,16 @@ class ProductViewSet(viewsets.ModelViewSet):
             serializer = self.get_serializer(page, many=True)
             return self.get_paginated_response(serializer.data)
         serializer = self.get_serializer(qs, many=True)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['get'], url_path='popular')
+    def popular(self, request):
+        products = ProductService.get_popular_products(limit=10)
+        page = self.paginate_queryset(products)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+        serializer = self.get_serializer(products, many=True)
         return Response(serializer.data)
 
 
