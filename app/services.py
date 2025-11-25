@@ -48,15 +48,12 @@ class ProductService:
 
     @staticmethod
     def get_popular_products(limit: int = 10) -> List[Product]:
-        # Try cache first
         cached = cache.get(POPULAR_PRODUCTS_CACHE_KEY)
         if cached is not None:
             ids = json.loads(cached)
             products = Product.objects.filter(id__in=ids)
-            # Sorting in cache order
             id_to_product = {p.id: p for p in products}
             return [id_to_product[i] for i in ids if i in id_to_product]
-        # DB query for top by total ordered
         qs = Product.objects.annotate(total_ordered=Sum('orderitem__quantity')).order_by('-total_ordered')[:limit]
         ids = [p.id for p in qs]
         cache.set(POPULAR_PRODUCTS_CACHE_KEY, json.dumps(ids), timeout=POPULAR_PRODUCTS_CACHE_TIMEOUT)
@@ -85,18 +82,32 @@ class OrderService:
     @staticmethod
     @transaction.atomic
     def create_order(customer: Customer, items: list) -> Order:
-        order = Order.objects.create(customer=customer, total_amount=0)
-        total = 0
-        for item in items:
-            product: Product = item['product']
-            quantity: int = item['quantity']
-            price = product.price
-            OrderItem.objects.create(order=order, product=product, quantity=quantity, price=price)
-            total += price * quantity
-        order.total_amount = total
-        order.save()
-        ProductService.invalidate_popular_products_cache()  # Update cache after order
-        return order
+        savepoint = transaction.savepoint()
+        try:
+            order = Order.objects.create(customer=customer, total_amount=0)
+            total = 0
+            product_ids = [item['product'].id for item in items]
+            # Row-level locking
+            locked_products = Product.objects.select_for_update().filter(id__in=product_ids)
+            locked_map = {p.id: p for p in locked_products}
+            for item in items:
+                product = locked_map[item['product'].id]
+                quantity = item['quantity']
+                if product.quantity < quantity:
+                    raise ValueError(f'Not enough inventory for product {product.name}')
+                product.quantity -= quantity
+                product.save()
+                price = product.price
+                OrderItem.objects.create(order=order, product=product, quantity=quantity, price=price)
+                total += price * quantity
+            order.total_amount = total
+            order.save()
+            ProductService.invalidate_popular_products_cache()
+            transaction.savepoint_commit(savepoint)
+            return order
+        except Exception as e:
+            transaction.savepoint_rollback(savepoint)
+            raise e
 
     @staticmethod
     def list_orders_for_customer(customer: Customer) -> List[Order]:
